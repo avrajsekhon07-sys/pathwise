@@ -1,6 +1,10 @@
 import { CAREERS, CAREER_BY_ID, FAMILIES, STREAMS, SOURCES, DATA_STATUS, RIASEC, RIASEC_NAMES, STEPS } from "./data.js";
 import { buildGraph, bestPath, reachableCareers } from "./graph.js";
 import { QUIZ, recommend, scoreCareer, planB, interestVector, studentStreams, WEIGHTS, FACTOR_LABELS, fmt } from "./recommend.js";
+import { buildGalaxy } from "./galaxy.js";
+import { salaryCurve, paybackYears } from "./salary.js";
+
+const CLUSTER_COLORS = ["#ffb020", "#7c6cff", "#2bd4c0", "#ff5d73", "#5fb8ff", "#9ee35b", "#ff8ad8", "#f0883e", "#c9c9ff"];
 
 const graph = buildGraph();
 const app = document.getElementById("app");
@@ -37,6 +41,8 @@ function route() {
   if (parts[0] === "career" && CAREER_BY_ID[parts[1]]) return renderCareer(parts[1]);
   if (parts[0] === "compare") return renderCompare(parts[1], parts[2]);
   if (parts[0] === "browse") return renderBrowse();
+  if (parts[0] === "galaxy") return renderGalaxy();
+  if (parts[0] === "describe") return renderDescribe();
   renderHome();
 }
 window.addEventListener("hashchange", route);
@@ -74,7 +80,8 @@ function renderHome() {
         <p>46 careers after Class 10 and 12, with the real years, cost, entrance exams, salary, and a Plan B for each.</p>
         <div class="actions">
           <a class="btn" href="#/quiz">Find my path · 2 min</a>
-          <a class="btn btn-ghost" href="#/browse">Browse careers</a>
+          <a class="btn btn-ghost" href="#/describe">✨ Describe yourself</a>
+          <a class="btn btn-ghost" href="#/galaxy">🌌 Galaxy</a>
         </div>
       </div>
       ${heroMap()}
@@ -158,7 +165,7 @@ function renderQuiz(step = 0) {
     const next = step + 1;
     setTimeout(() => {
       if (next < quizSteps().length) renderQuiz(next);
-      else { profile = draft; draft = null; store.set(profile); location.hash = "#/results"; }
+      else { profile = draft; draft = null; aiSummary = null; store.set(profile); location.hash = "#/results"; }
     }, 160);
   });
 }
@@ -180,8 +187,8 @@ function renderResults() {
   const who = profile.stage === "10" ? "Class 10 · any stream" : STREAMS[profile.stream] || "";
   app.innerHTML = `
     <div class="results-head">
-      <div><h1>Your best-matching paths</h1><p>${esc(who)} · ranked by interest, budget, time, exams, job type and location</p></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost btn-small" id="retake">Retake quiz</button><button class="btn btn-small" id="share">Share my results</button></div>
+      <div><h1>Your best-matching paths</h1><p>${esc(who)} · ranked by interest, budget, time, exams, job type and location</p>${aiSummary ? `<p class="ai-summary">✨ ${esc(aiSummary)}</p>` : ""}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost btn-small" href="#/galaxy">🌌 See me in the Galaxy</a><button class="btn btn-ghost btn-small" id="retake">Retake quiz</button><button class="btn btn-small" id="share">Share my results</button></div>
     </div>
     <div class="profile-card"><b>Your interest profile</b>
       <div class="riasec-bars">${RIASEC.map((t, i) => `<div><div class="bar"><div style="height:${Math.max(6, vec[i] * 100)}%"></div></div><span>${RIASEC_NAMES[t]}</span></div>`).join("")}</div>
@@ -220,7 +227,6 @@ function renderCareer(id) {
   const scored = profile ? scoreCareer(graph, c, profile) : null;
   const firstStep = path.steps[0];
   const opens = reachableCareers(graph, `step:${firstStep.id}`);
-  const maxSal = 60;
   const fam = famColor(c);
 
   app.innerHTML = `
@@ -255,10 +261,8 @@ function renderCareer(id) {
         <div class="fact"><span>Starting salary</span><b>${lpa(c.start)}</b></div>
         <div class="fact"><span>Competition</span><b class="dots">${"●".repeat(c.competition)}${"○".repeat(5 - c.competition)}</b></div>
       </div>
-      <div class="salary">
-        ${[["Starting", c.start], ["After ~5 years", c.five]].map(([l, r]) => `<div class="salary-row"><span>${l}</span><div class="salary-track"><div class="salary-fill" style="left:${(r[0] / maxSal) * 100}%;width:${Math.max(((Math.min(r[1], maxSal) - r[0]) / maxSal) * 100, 12)}%">${lpa(r)}</div></div></div>`).join("")}
-      </div>
-      <p class="sub" style="margin:12px 0 0">${path.cost[1] > 0 ? `At the starting salary, the course cost is roughly <b>${fmt(path.cost[0] / c.start[1])}–${fmt(path.cost[1] / c.start[0])} years</b> of income.` : "This route pays you during training."}</p>
+      ${salaryChart(c)}
+      <p class="sub" style="margin:12px 0 0">${path.cost[1] > 0 ? `On the middle estimate, about <b>${paybackYears(c, path.cost) ?? "10+"} year${paybackYears(c, path.cost) === 1 ? "" : "s"}</b> of full salary would equal the course cost.` : "This route pays you during training."} Years 6–10 are a projection where growth slows to half its early rate.</p>
     </div>
 
     ${scored?.eligible ? `<div class="panel"><h2>Why this score?</h2><p class="sub">Each factor's share of your ${Math.round(scored.score * 100)}% match.</p>
@@ -286,6 +290,183 @@ function renderCareer(id) {
   app.querySelectorAll("#metric button").forEach((b) => b.onclick = () => { detailMetric = b.dataset.m; renderCareer(id); });
   app.querySelectorAll("#streams button").forEach((b) => b.onclick = () => { detailStream = b.dataset.s || null; renderCareer(id); });
   app.querySelectorAll("#planb button").forEach((b) => b.onclick = () => { planBExam = b.dataset.e; renderCareer(id); });
+}
+
+// ---------- AI: shared call ----------
+const AI_ERRORS = {
+  ai_not_configured: "The AI features aren't switched on for this site yet. The 2-minute quiz works the same way.",
+  daily_limit: "Today's free AI limit has been reached. Please try again tomorrow, or use the quiz.",
+  busy: "The AI is busy right now. Please try again in a minute.",
+  too_long: "That's a bit long. Please keep it under 600 characters.",
+};
+async function askAI(payload) {
+  try {
+    const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const data = await r.json().catch(() => ({}));
+    if (data.refused) return { error: "Sorry, I can't help with that one. Try asking about a career, course or exam." };
+    if (!r.ok) return { error: AI_ERRORS[data.error] || "Something went wrong. Please try again." };
+    return data;
+  } catch {
+    return { error: "Couldn't reach the server. Check your internet and try again." };
+  }
+}
+let aiSummary = null;
+
+// ---------- AI: describe yourself ----------
+function renderDescribe() {
+  app.innerHTML = `<section class="quiz">
+    <span class="kicker">✨ AI · any language</span>
+    <h2>Tell us about yourself, in your own words</h2>
+    <p class="sub">What do you enjoy? Which stream are you in? What's your family's budget? Hindi, Punjabi or English all work.</p>
+    <textarea id="about" maxlength="600" rows="6" placeholder="e.g. Main PCB mein hoon, biology aur logon ki help karna pasand hai, par NEET se dar lagta hai. Budget around 5 lakh."></textarea>
+    <div class="quiz-nav"><span class="sub" id="count">0 / 600</span><button class="btn" id="go">Find my paths</button></div>
+    <p class="sub" id="msg" role="status"></p>
+    <p class="sub">The AI only turns your words into a profile. Pathwise's own recommender then ranks the careers, so every match still shows why. Don't include your name or phone number.</p>
+  </section>`;
+  const box = app.querySelector("#about");
+  box.oninput = () => (app.querySelector("#count").textContent = `${box.value.length} / 600`);
+  app.querySelector("#go").onclick = async () => {
+    const text = box.value.trim();
+    const msg = app.querySelector("#msg");
+    if (text.length < 15) { msg.textContent = "Write a little more about yourself (at least a sentence)."; return; }
+    const btn = app.querySelector("#go");
+    btn.disabled = true; btn.textContent = "Thinking…";
+    const res = await askAI({ mode: "profile", text });
+    btn.disabled = false; btn.textContent = "Find my paths";
+    if (res.error) { msg.textContent = res.error; return; }
+    profile = res.profile; store.set(profile); aiSummary = res.summary;
+    location.hash = "#/results";
+  };
+}
+
+// ---------- AI: Ask Pathwise chat ----------
+const chat = { open: false, history: [] };
+function linkCareers(text) {
+  let html = esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
+  for (const c of [...CAREERS].sort((a, b) => b.name.length - a.name.length)) {
+    const name = esc(c.name);
+    if (html.includes(name)) html = html.split(name).join(`<a href="#/career/${c.id}">${name}</a>`);
+  }
+  return html;
+}
+function contextCareers() {
+  const [path] = (location.hash.slice(1) || "/").split("?");
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] === "career") return [parts[1]];
+  if (parts[0] === "compare") return parts.slice(1, 3);
+  if (parts[0] === "results" && profile) return recommend(graph, profile, 3).map((r) => r.career.id);
+  return [];
+}
+function renderChat() {
+  let el = document.getElementById("chat");
+  if (!el) { el = document.createElement("div"); el.id = "chat"; document.body.append(el); }
+  if (!chat.open) {
+    el.innerHTML = `<button class="chat-fab" aria-label="Ask Pathwise a question">💬 Ask Pathwise</button>`;
+    el.querySelector("button").onclick = () => { chat.open = true; renderChat(); };
+    return;
+  }
+  el.innerHTML = `<section class="chat-panel" role="dialog" aria-label="Ask Pathwise">
+    <header><b>💬 Ask Pathwise</b><button class="linkbtn" aria-label="Close chat">✕</button></header>
+    <div class="chat-log" id="log">${chat.history.length ? chat.history.map((m) => `<div class="msg ${m.role}">${m.role === "assistant" ? linkCareers(m.text) : esc(m.text)}</div>`).join("") : `<div class="msg assistant">Ask me anything about the ${CAREERS.length} careers: fees, exams, years, salary or Plan B. I answer only from Pathwise's checked data, in your language.</div>`}</div>
+    <form id="chatform"><input id="q" maxlength="600" autocomplete="off" placeholder="e.g. NEET ke bina doctor jaisa kya kar sakte hain?" aria-label="Your question"/><button class="btn btn-small">Send</button></form>
+  </section>`;
+  const log = el.querySelector("#log"); log.scrollTop = log.scrollHeight;
+  el.querySelector("header button").onclick = () => { chat.open = false; renderChat(); };
+  el.querySelector("#q").focus();
+  el.querySelector("#chatform").onsubmit = async (e) => {
+    e.preventDefault();
+    const text = el.querySelector("#q").value.trim();
+    if (!text) return;
+    const history = chat.history.slice(-6);
+    chat.history.push({ role: "user", text });
+    chat.history.push({ role: "assistant", text: "…" });
+    renderChat();
+    const res = await askAI({ mode: "chat", text, history, careerIds: contextCareers() });
+    chat.history[chat.history.length - 1] = { role: "assistant", text: res.error || res.answer };
+    if (res.error) chat.history.splice(-2, 1); // don't send failed questions back as history
+    renderChat();
+  };
+}
+
+// ---------- salary growth chart ----------
+function salaryChart(c) {
+  const pts = salaryCurve(c);
+  const W = 640, H = 230, L = 44, R = 16, T = 14, B = 30;
+  const max = Math.ceil(Math.max(...pts.map((p) => p.hi)) / 10) * 10;
+  const x = (t) => L + (t / 10) * (W - L - R);
+  const y = (v) => T + (1 - v / max) * (H - T - B);
+  const band = [...pts.map((p) => `${x(p.year)},${y(p.hi)}`), ...pts.slice().reverse().map((p) => `${x(p.year)},${y(p.lo)}`)].join(" ");
+  const line = (from, to) => pts.slice(from, to + 1).map((p, i) => `${i ? "L" : "M"}${x(p.year)},${y(p.mid)}`).join(" ");
+  const ticks = [0, max / 2, max];
+  return `<svg class="salary-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Salary growth from ${lpa(c.start)} at the start to about ${lpa([pts[10].lo, pts[10].hi])} after 10 years">
+    ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="axis">₹${fmt(v)}L</text>`).join("")}
+    ${[0, 2, 4, 6, 8, 10].map((t) => `<text x="${x(t)}" y="${H - 8}" text-anchor="middle" class="axis">${t === 0 ? "Start" : `Yr ${t}`}</text>`).join("")}
+    <rect x="${x(5)}" y="${T}" width="${x(10) - x(5)}" height="${H - T - B}" class="proj"/>
+    <polygon points="${band}" class="band"/>
+    <path d="${line(0, 5)}" class="mid"/><path d="${line(5, 10)}" class="mid dashed"/>
+    ${[0, 5, 10].map((t) => `<circle cx="${x(t)}" cy="${y(pts[t].mid)}" r="4.5" class="dot"/><text x="${x(t) + (t === 10 ? -6 : 6)}" y="${y(pts[t].mid) - 10}" text-anchor="${t === 10 ? "end" : "start"}" class="label">${lpa([pts[t].lo, pts[t].hi])}</text>`).join("")}
+    <text x="${x(7.5)}" y="${T + 16}" text-anchor="middle" class="axis">projection</text>
+  </svg>`;
+}
+
+// ---------- career galaxy ----------
+function renderGalaxy() {
+  const gx = buildGalaxy(graph);
+  const W = 1000, H = 640, P = 70;
+  // Scale each axis by its 5th–95th percentile (clamped) so a few outliers don't squash everyone else into the middle.
+  const pct = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.round(q * (s.length - 1))]; };
+  const axis = (vals, size, flip) => {
+    const lo = pct(vals, 0.05), hi = pct(vals, 0.95);
+    return (v) => { const t = Math.min(1.06, Math.max(-0.06, (v - lo) / (hi - lo || 1))); return P + (flip ? 1 - t : t) * (size - 2 * P); };
+  };
+  const sx = axis(gx.points.map((p) => p.x), W, false);
+  const sy = axis(gx.points.map((p) => p.y), H, true);
+  const you = profile?.interests ? gx.projectStudent(interestVector(profile.interests)) : null;
+  const near = you ? gx.points.map((p) => ({ p, d: (p.x - you[0]) ** 2 + (p.y - you[1]) ** 2 })).sort((a, b) => a.d - b.d).slice(0, 3).map((n) => n.p) : [];
+  const rand = (() => { let s = 3; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); })();
+  const bgStars = Array.from({ length: 90 }, () => `<circle cx="${(rand() * W).toFixed(0)}" cy="${(rand() * H).toFixed(0)}" r="${(rand() * 1.3 + 0.3).toFixed(1)}" fill="#fff" opacity="${(rand() * 0.5 + 0.15).toFixed(2)}"/>`).join("");
+
+  app.innerHTML = `
+    <div class="results-head"><div><h1>🌌 Career Galaxy</h1>
+      <p>All ${CAREERS.length} careers on one map. Similar careers sit close together; colours are the ${gx.k} career families the model found.</p></div>
+      ${you ? "" : `<a class="btn btn-small" href="#/quiz">Take the quiz to see where you are</a>`}</div>
+    <div class="galaxy-wrap">
+      <svg class="galaxy" viewBox="0 0 ${W} ${H}" role="img" aria-label="Map of ${CAREERS.length} careers grouped into ${gx.k} families">
+        <defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        ${bgStars}
+        ${you ? near.map((n) => `<line x1="${sx(you[0])}" y1="${sy(you[1])}" x2="${sx(n.x)}" y2="${sy(n.y)}" class="you-line"/>`).join("") : ""}
+        ${gx.points.map((p, i) => {
+          const c = CAREER_BY_ID[p.id];
+          return `<g class="star" data-id="${p.id}" tabindex="0" role="link" aria-label="${esc(c.name)}" style="animation-delay:${(i * 0.015).toFixed(2)}s">
+            <circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="9" fill="${CLUSTER_COLORS[p.cluster]}" filter="url(#glow)"/>
+            <text x="${sx(p.x)}" y="${sy(p.y) + 26}" text-anchor="middle" class="star-label">${c.icon}</text></g>`;
+        }).join("")}
+        ${you ? `<g class="you"><circle cx="${sx(you[0])}" cy="${sy(you[1])}" r="14" class="you-pulse"/><circle cx="${sx(you[0])}" cy="${sy(you[1])}" r="8" fill="#fff"/><text x="${sx(you[0])}" y="${sy(you[1]) - 18}" text-anchor="middle" class="you-label">You</text></g>` : ""}
+      </svg>
+      <div class="galaxy-info" id="ginfo">${you ? `<b>Closest to you:</b> ${near.map((n) => `<a href="#/career/${n.id}">${CAREER_BY_ID[n.id].icon} ${esc(CAREER_BY_ID[n.id].name)}</a>`).join(" · ")}` : "Hover or tap a star to see the career."}</div>
+    </div>
+    <p class="sub" style="margin:0 0 6px">Career families (tap one to highlight it):</p>
+    <div class="filters">${gx.clusters.map((c) => `<button data-c="${c.id}" style="--fam:${CLUSTER_COLORS[c.id]}"><span class="swatch" style="background:${CLUSTER_COLORS[c.id]}"></span>${esc(c.name)} · ${c.members.length}</button>`).join("")}</div>
+    <div class="panel"><h2>How this map is made</h2>
+      <p class="sub" style="margin:0">Each career becomes a list of ${gx.dims} numbers: its 6 interest scores, ${gx.vocabSize} word weights from its description and courses (TF-IDF), and 5 money-and-time numbers. <b>PCA</b> squeezes those onto two axes (keeping ${Math.round((gx.explained[0] + gx.explained[1]) * 100)}% of the variation), and <b>k-means</b> groups careers into families, with the number of families chosen by silhouette score (${gx.silhouette.toFixed(2)}). The axes have no fixed meaning: only distance matters.${you ? " Your star is placed from your quiz interests." : ""}</p></div>`;
+
+  const info = app.querySelector("#ginfo");
+  const show = (id) => {
+    const c = CAREER_BY_ID[id];
+    const cl = gx.clusters[gx.points.find((p) => p.id === id).cluster];
+    info.innerHTML = `${c.icon} <b>${esc(c.name)}</b> · <span style="color:${CLUSTER_COLORS[cl.id]}">${esc(cl.name)}</span> · starts ${lpa(c.start)} · <a href="#/career/${id}">Open →</a>`;
+  };
+  app.querySelectorAll(".star").forEach((s) => {
+    s.onmouseenter = s.onfocus = () => show(s.dataset.id);
+    s.onclick = () => (matchMedia("(hover: hover)").matches ? (location.hash = `#/career/${s.dataset.id}`) : show(s.dataset.id));
+    s.onkeydown = (e) => { if (e.key === "Enter") location.hash = `#/career/${s.dataset.id}`; };
+  });
+  app.querySelectorAll(".filters button").forEach((b) => b.onclick = () => {
+    const on = !b.classList.contains("on");
+    app.querySelectorAll(".filters button").forEach((x) => x.classList.remove("on"));
+    b.classList.toggle("on", on);
+    app.querySelectorAll(".star").forEach((s) => s.classList.toggle("dim", on && gx.points.find((p) => p.id === s.dataset.id).cluster !== Number(b.dataset.c)));
+  });
 }
 
 // ---------- compare ----------
@@ -352,3 +533,4 @@ function renderBrowse() {
 }
 
 route();
+renderChat();
