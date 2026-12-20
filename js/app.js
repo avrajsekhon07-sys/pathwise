@@ -295,6 +295,7 @@ function renderCareer(id) {
 // ---------- AI: shared call ----------
 const AI_ERRORS = {
   ai_not_configured: "The AI features aren't switched on for this site yet. The 2-minute quiz works the same way.",
+  ai_key_invalid: "The AI is switched on but its key isn't working right now. The 2-minute quiz works the same way.",
   daily_limit: "Today's free AI limit has been reached. Please try again tomorrow, or use the quiz.",
   busy: "The AI is busy right now. Please try again in a minute.",
   too_long: "That's a bit long. Please keep it under 600 characters.",

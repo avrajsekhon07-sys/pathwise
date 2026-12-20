@@ -166,18 +166,21 @@ export async function handle(body, { client, Anthropic, ip = "unknown" }) {
     return [200, { answer, careers: ids, model: res.model }];
   } catch (error) {
     if (Anthropic && error instanceof Anthropic.RateLimitError) return [429, { error: "busy" }];
-    if (Anthropic && error instanceof Anthropic.AuthenticationError) return [503, { error: "ai_not_configured" }];
-    if (Anthropic && error instanceof Anthropic.APIError) return [502, { error: "ai_error", status: error.status }];
+    if (Anthropic && error instanceof Anthropic.AuthenticationError) return [503, { error: "ai_key_invalid" }];
+    if (Anthropic && error instanceof Anthropic.APIError) return [502, { error: "ai_error", status: error.status, type: error.error?.error?.type }];
     if (error instanceof SyntaxError) return [502, { error: "bad_ai_output" }];
     throw error;
   }
 }
 
 export default async function handler(req, res) {
+  const key = (process.env.ANTHROPIC_API_KEY || "").trim(); // trim: a pasted key often carries a stray space or newline
+  // GET /api/ask → a quick health check that says whether the key reached this deployment (never shows the key).
+  if (req.method === "GET") return res.status(200).json({ keyFound: Boolean(key), model: MODEL });
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-  if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: "ai_not_configured" });
+  if (!key) return res.status(503).json({ error: "ai_not_configured" });
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic();
+  const client = new Anthropic({ apiKey: key });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body;
   const [status, payload] = await handle(body, { client, Anthropic, ip });
