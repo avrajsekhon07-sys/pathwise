@@ -7,7 +7,9 @@
 //                                                             retrieved from Pathwise's dataset (RAG).
 //
 // Env vars (set in Vercel → Settings → Environment Variables):
-//   ANTHROPIC_API_KEY   required
+//   ANTHROPIC_API_KEY   required for Claude
+//   PATHWISE_USE_CLAUDE set to 1 to switch Claude on (off by default: the free on-device engine answers instead).
+//                       Opt-in so a key without credit never makes visitors wait for a failing call.
 //   PATHWISE_MODEL      optional, defaults to claude-opus-5-5
 // GET /api/ask → { keyFound, available }: the app hides its AI buttons when available is false.
 //   DAILY_LIMIT         optional, total AI requests per day per server instance (default 300)
@@ -180,9 +182,10 @@ export async function handle(body, { client, Anthropic, ip = "unknown" }) {
 export default async function handler(req, res) {
   const key = (process.env.ANTHROPIC_API_KEY || "").trim(); // trim: a pasted key often carries a stray space or newline
   // GET /api/ask → a quick health check that says whether the key reached this deployment (never shows the key).
-  if (req.method === "GET") return res.status(200).json({ keyFound: Boolean(key), available: Boolean(key) && !aiPaused(), model: MODEL });
+  const on = process.env.PATHWISE_USE_CLAUDE === "1";
+  if (req.method === "GET") return res.status(200).json({ keyFound: Boolean(key), claudeOn: on, available: Boolean(key) && on && !aiPaused(), model: MODEL });
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
-  if (!key) return res.status(503).json({ error: "ai_not_configured" });
+  if (!key || !on) return res.status(503).json({ error: "ai_not_configured" });
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic({ apiKey: key });
   const ip = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "unknown";

@@ -1,15 +1,18 @@
-# Switching on the AI features
+# Switching on Claude (optional)
 
-"Describe yourself" and "Ask Pathwise" call Claude through `api/ask.js`, a Vercel serverless function.
+"Describe yourself" and "Ask Pathwise" work **for free by default**: a small model and keyword engine run on the
+visitor's own device. Claude is an optional upgrade, called through `api/ask.js` (a Vercel serverless function).
 The API key lives only in Vercel's settings; it is never sent to the browser or stored in the repo.
-Without a key, the site still works and the AI buttons show a friendly "not switched on yet" message.
+If a Claude call ever fails, the app quietly falls back to the free engine.
 
 ## Steps
-1. Create an account at **console.anthropic.com**, add billing, and create an **API key**.
+1. Create an account at **console.anthropic.com**, add credit (billing), and create an **API key**.
 2. In the Console, set a **monthly spend limit** (for example $5) so a mistake can never cost much.
 3. In Vercel: **pathwise → Settings → Environment Variables**, add `ANTHROPIC_API_KEY` with your key
    (Production and Preview). Never paste the key into code, chat or GitHub.
-4. **Deployments → ⋯ → Redeploy** so the function picks up the key.
+4. Add a second variable `PATHWISE_USE_CLAUDE` with the value `1`. This is the on/off switch: without it, the
+   key is ignored and the free engine answers (so a key with no credit never slows visitors down).
+5. **Deployments → ⋯ → Redeploy** so the function picks up the change.
 
 ## Cost and limits
 - Default model: `claude-opus-5-5` with low effort. A question costs roughly ₹1–2.
