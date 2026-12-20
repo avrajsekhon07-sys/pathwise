@@ -2,6 +2,8 @@
 
 **Every path, before you take it.**
 
+**Live demo: https://pathwise-puce.vercel.app**
+
 Pathwise helps Indian students after Class 10 and 12 choose a career with the full picture: how many years it takes,
 what it costs, which entrance exams stand in the way, what it pays, and what the Plan B is if an exam doesn't work out.
 
