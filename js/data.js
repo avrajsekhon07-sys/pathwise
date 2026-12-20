@@ -1,11 +1,10 @@
 // Pathwise dataset.
 // Money is in ₹ lakh. Costs are TOTAL course cost ranges (tuition + typical fees, not living costs).
 // Salaries are ₹ lakh per year (LPA), shown as ranges because they vary a lot by college, city and employer.
-// These are indicative figures compiled from the public sources listed in SOURCES; a line-by-line
-// verification pass is still pending (see DATA_STATUS).
+// Key figures were checked against public sources in Dec 2026 (docs/DATA-CHECK.md); the rest are indicative.
 
 export const DATA_STATUS =
-  "Indicative ranges compiled from public sources (Dec 2026). Always confirm fees and eligibility on the official website before applying.";
+  "Ranges from public sources; key fees and salaries were checked in Dec 2026 (see docs/DATA-CHECK.md). Always confirm fees and eligibility on the official website before applying.";
 
 export const STREAMS = {
   PCM: "Science (PCM)",
@@ -61,11 +60,11 @@ export const SOURCES = {
 // right after Class 12 ("ALL" = any stream). Steps without `needs` can only follow another step.
 // `exam` is the gatekeeper exam, used by the Plan B search.
 export const STEPS = {
-  btech_cse: { name: "B.Tech Computer Science", years: 4, cost: [4, 16], exam: "JEE", needs: ["PCM"] },
-  btech_mech: { name: "B.Tech Mechanical", years: 4, cost: [4, 14], exam: "JEE", needs: ["PCM"] },
-  btech_civil: { name: "B.Tech Civil", years: 4, cost: [4, 14], exam: "JEE", needs: ["PCM"] },
-  btech_ece: { name: "B.Tech Electrical / Electronics", years: 4, cost: [4, 14], exam: "JEE", needs: ["PCM"] },
-  btech_biotech: { name: "B.Tech Biotechnology", years: 4, cost: [4, 14], exam: "JEE", needs: ["PCM", "PCB"] },
+  btech_cse: { name: "B.Tech Computer Science", years: 4, cost: [3, 20], exam: "JEE", needs: ["PCM"] },
+  btech_mech: { name: "B.Tech Mechanical", years: 4, cost: [3, 16], exam: "JEE", needs: ["PCM"] },
+  btech_civil: { name: "B.Tech Civil", years: 4, cost: [3, 16], exam: "JEE", needs: ["PCM"] },
+  btech_ece: { name: "B.Tech Electrical / Electronics", years: 4, cost: [3, 16], exam: "JEE", needs: ["PCM"] },
+  btech_biotech: { name: "B.Tech Biotechnology", years: 4, cost: [3, 16], exam: "JEE", needs: ["PCM", "PCB"] },
   diploma_eng: { name: "Polytechnic Diploma (Engineering)", years: 3, cost: [0.3, 2], exam: null, needs: ["PCM"] },
   bca: { name: "BCA", years: 3, cost: [1.5, 6], exam: null, needs: ["PCM", "COM"] },
   mca: { name: "MCA", years: 2, cost: [1, 4], exam: null },
@@ -73,7 +72,7 @@ export const STEPS = {
   msc_ds: { name: "M.Sc Data Science", years: 2, cost: [1, 5], exam: null },
   cyber_cert: { name: "Security certifications", years: 0.5, cost: [0.5, 2], exam: null },
   barch: { name: "B.Arch", years: 5, cost: [5, 20], exam: "NATA", needs: ["PCM"] },
-  cpl: { name: "Pilot training (CPL)", years: 1.5, cost: [35, 60], exam: "DGCA", needs: ["PCM"] },
+  cpl: { name: "Pilot training (CPL)", years: 1.5, cost: [45, 70], exam: "DGCA", needs: ["PCM"] },
   nda_academy: { name: "NDA + academy training", years: 4, cost: [0, 0], exam: "NDA", needs: ["ALL"] },
   cds_academy: { name: "CDS + academy training", years: 1.5, cost: [0, 0], exam: "CDS" },
   nautical: { name: "B.Sc Nautical Science", years: 3, cost: [4, 15], exam: "IMU-CET", needs: ["PCM"] },
@@ -82,9 +81,9 @@ export const STEPS = {
   msc_sci: { name: "M.Sc", years: 2, cost: [0.5, 4], exam: null },
   phd: { name: "PhD (paid fellowship)", years: 5, cost: [0, 0], exam: "CSIR-NET / GATE" },
   bsc_animation: { name: "B.Sc Animation & Multimedia", years: 3, cost: [2, 8], exam: null, needs: ["ALL"] },
-  mbbs_govt: { name: "MBBS (government college)", years: 5.5, cost: [1, 10], exam: "NEET", needs: ["PCB"] },
-  mbbs_pvt: { name: "MBBS (private college)", years: 5.5, cost: [60, 120], exam: "NEET", needs: ["PCB"] },
-  bds: { name: "BDS", years: 5, cost: [5, 30], exam: "NEET", needs: ["PCB"] },
+  mbbs_govt: { name: "MBBS (government college)", years: 5.5, cost: [0.1, 10], exam: "NEET", needs: ["PCB"] },
+  mbbs_pvt: { name: "MBBS (private college)", years: 5.5, cost: [25, 150], exam: "NEET", needs: ["PCB"] },
+  bds: { name: "BDS", years: 5, cost: [1, 50], exam: "NEET", needs: ["PCB"] },
   bvsc: { name: "BVSc & Animal Husbandry", years: 5.5, cost: [2, 8], exam: "NEET", needs: ["PCB"] },
   bpharm: { name: "B.Pharm", years: 4, cost: [2, 8], exam: null, needs: ["PCM", "PCB"] },
   bpt: { name: "Bachelor of Physiotherapy", years: 4.5, cost: [3, 10], exam: null, needs: ["PCB"] },
@@ -119,7 +118,7 @@ export const STEPS = {
   msw: { name: "Master of Social Work", years: 2, cost: [0.5, 3], exam: null },
   bdes: { name: "B.Des", years: 4, cost: [8, 20], exam: "UCEED / NID", needs: ["ALL"] },
   bfa: { name: "BFA / Graphic Design degree", years: 4, cost: [1, 5], exam: null, needs: ["ALL"] },
-  nift_course: { name: "B.Des (NIFT)", years: 4, cost: [8, 16], exam: "NIFT", needs: ["ALL"] },
+  nift_course: { name: "B.Des (NIFT)", years: 4, cost: [13, 15], exam: "NIFT", needs: ["ALL"] },
   bsc_interior: { name: "B.Sc Interior Design", years: 3, cost: [2, 8], exam: null, needs: ["ALL"] },
   bhm: { name: "BHM (Hotel Management)", years: 4, cost: [4, 12], exam: "NCHMCT", needs: ["ALL"] },
   diploma_hotel: { name: "Diploma in Culinary Arts", years: 1.5, cost: [1, 3], exam: null, needs: ["ALL"] },
@@ -136,10 +135,10 @@ const C = (id, name, icon, family, riasec, routes, start, five, govt, where, com
 
 export const CAREERS = [
   C("software", "Software Engineer", "💻", "tech", [.3, .9, .3, .2, .3, .6],
-    [["btech_cse"], ["bca", "mca"], ["bca"]], [4, 12], [10, 30], false, "metros", 3,
+    [["btech_cse"], ["bca", "mca"], ["bca"]], [3.5, 15], [10, 30], false, "metros", 3,
     "Write and test code for apps and websites, fix bugs with your team, and review other people's code.", ["nta", "nirf", "ambition"]),
   C("datasci", "Data Scientist / AI Engineer", "🤖", "tech", [.2, 1, .3, .1, .3, .6],
-    [["btech_cse"], ["bsc_stats", "msc_ds"]], [6, 15], [15, 40], false, "metros", 4,
+    [["btech_cse"], ["bsc_stats", "msc_ds"]], [4, 12], [12, 30], false, "metros", 4,
     "Clean messy data, build and test prediction models, and explain the results to business teams.", ["nirf", "ambition"]),
   C("cyber", "Cybersecurity Analyst", "🛡️", "tech", [.4, .9, .1, .2, .3, .7],
     [["btech_cse", "cyber_cert"], ["bca", "cyber_cert"]], [4, 9], [10, 25], "mixed", "metros", 3,
@@ -160,7 +159,7 @@ export const CAREERS = [
     [["barch"]], [3, 6], [6, 15], false, "everywhere", 3,
     "Sketch and model buildings, meet clients, and coordinate with engineers until the design is built.", ["coa", "nirf", "ambition"]),
   C("scientist", "Research Scientist", "🔬", "sci", [.4, 1, .4, .2, .2, .5],
-    [["bs_ms", "phd"], ["bsc_sci", "msc_sci", "phd"]], [6, 12], [10, 20], "mixed", "everywhere", 4,
+    [["bs_ms", "phd"], ["bsc_sci", "msc_sci", "phd"]], [7, 14], [10, 20], "mixed", "everywhere", 4,
     "Design experiments, analyse results, write papers, and keep asking questions nobody has answered yet.", ["iiser", "nta", "cpc"]),
   C("biotech", "Biotechnologist", "🧬", "sci", [.4, .9, .2, .2, .3, .6],
     [["bsc_biotech", "msc_biotech"], ["btech_biotech"]], [3, 6], [6, 12], false, "metros", 3,
@@ -181,8 +180,8 @@ export const CAREERS = [
     [["bpt"]], [2.5, 5], [5, 10], "mixed", "everywhere", 2,
     "Help patients recover from injuries and surgery with exercises and therapy, one session at a time.", ["ambition"]),
   C("nurse", "Nurse", "💉", "health", [.4, .4, .1, 1, .2, .6],
-    [["bsc_nursing"]], [2.5, 5], [5, 10], "mixed", "everywhere", 2,
-    "Care for patients on hospital wards, give medicines, and keep doctors updated. Strong demand abroad too.", ["ambition"]),
+    [["bsc_nursing"]], [2, 4], [4, 8], "mixed", "everywhere", 2,
+    "Care for patients on hospital wards, give medicines, and keep doctors updated. Pay in India starts low, but demand and pay abroad are much higher.", ["ambition"]),
   C("vet", "Veterinary Doctor", "🐄", "health", [.7, .8, .1, .7, .3, .4],
     [["bvsc"]], [4, 8], [7, 12], "mixed", "everywhere", 4,
     "Treat pets and farm animals, vaccinate herds, and advise farmers on animal health.", ["nta", "ambition"]),
@@ -193,7 +192,7 @@ export const CAREERS = [
     [["bmlt"]], [2, 3.5], [3.5, 6], "mixed", "everywhere", 1,
     "Run blood and sample tests with lab machines and report accurate results to doctors.", ["ambition"]),
   C("ca", "Chartered Accountant", "📊", "money", [.1, .6, .1, .2, .5, 1],
-    [["ca_course"]], [7, 14], [15, 30], false, "everywhere", 5,
+    [["ca_course"]], [8, 15], [15, 30], false, "everywhere", 5,
     "Audit company accounts, plan taxes and advise businesses on money decisions.", ["icai", "ambition"]),
   C("compsec", "Company Secretary", "📑", "money", [.1, .5, .1, .3, .5, .9],
     [["cs_course"]], [4, 8], [8, 18], false, "metros", 3,
@@ -205,7 +204,7 @@ export const CAREERS = [
     [["bsc_stats", "actuarial"]], [7, 12], [15, 35], false, "metros", 5,
     "Use maths and statistics to price insurance and pensions and measure financial risk.", ["iai", "ambition"]),
   C("bankpo", "Bank Officer (PO)", "🏦", "money", [.1, .4, .1, .5, .5, .9],
-    [["any_grad", "bank_exam"]], [8, 10], [12, 16], true, "everywhere", 4,
+    [["any_grad", "bank_exam"]], [8, 13], [12, 18], true, "everywhere", 4,
     "Manage branch operations, approve loans and help customers, with regular transfers across a state.", ["ibps", "cpc"]),
   C("manager", "Business Analyst / Manager", "💼", "money", [.1, .6, .2, .5, .9, .6],
     [["bba", "mba"], ["bcom", "mba"], ["btech_cse", "mba"], ["any_grad", "mba"]], [8, 20], [15, 35], false, "metros", 4,
@@ -259,14 +258,14 @@ export const CAREERS = [
     [["bjmc"], ["bsc_animation"]], [2, 6], [5, 20], false, "metros", 1,
     "Plan, shoot and edit videos for brands, channels or films, and grow an audience.", ["ambition"]),
   C("pilot", "Commercial Pilot", "✈️", "service", [.8, .5, .1, .3, .4, .6],
-    [["cpl"]], [12, 20], [25, 60], false, "travel", 4,
+    [["cpl"]], [18, 30], [30, 60], false, "travel", 4,
     "Fly passenger aircraft, run pre-flight checks and follow strict safety procedures.", ["dgca", "glassdoor"]),
   C("defence", "Defence Officer (Army / Navy / Air Force)", "🎖️", "service", [.8, .3, .1, .5, .7, .5],
-    [["nda_academy"], ["any_grad", "cds_academy"]], [10, 12], [15, 20], true, "travel", 5,
+    [["nda_academy"], ["any_grad", "cds_academy"]], [12, 15], [16, 22], true, "travel", 5,
     "Lead soldiers, sailors or air crews, train hard and serve wherever you're posted.", ["upsc", "cpc"]),
   C("merchant", "Merchant Navy Officer", "🚢", "service", [.8, .4, .1, .3, .4, .5],
-    [["nautical"]], [5, 12], [20, 45], false, "travel", 3,
-    "Navigate cargo ships across oceans, months at a time, with high tax-free pay.", ["imu", "glassdoor"]),
+    [["nautical"]], [6, 9], [15, 40], false, "travel", 3,
+    "Navigate cargo ships across oceans, months at a time. Pay rises steeply with rank and is often tax-free for time at sea.", ["imu", "glassdoor"]),
   C("chef", "Hotel Management / Chef", "🍳", "service", [.7, .2, .6, .6, .6, .4],
     [["bhm"], ["diploma_hotel"]], [2.5, 4], [5, 10], false, "travel", 2,
     "Run hotel kitchens or front desks, create menus and keep guests happy. Many jobs abroad.", ["nchm", "ambition"]),
