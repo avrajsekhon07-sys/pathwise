@@ -38,6 +38,38 @@ Official notices (ICAI, UPSC, NIFT, state counselling bodies) are the final word
 | Nurse (India) | 2.5–5 | Freshers ≈ ₹17–35k/month | **2–4**, 5 yrs 4–8 | [Careers360](https://medicine.careers360.com/articles/bsc-nursing-salary-in-india), [Internshala](https://internshala.com/blog/nurse-salary-in-india/) |
 | Merchant navy (third officer) | 5–12 | ≈ ₹50–75k/month | **6–9**, 5 yrs 15–40 | [Oliveboard](https://www.oliveboard.in/blog/merchant-navy-salary/) |
 
-## Still to check
-Smaller courses (B.Pharm, BPT, BHM, B.Sc Agri, design and media courses) and private salaries for
-designers, marketers, lawyers and psychologists. These are reasonable ranges but haven't been checked one by one.
+## Second check (December 2026): smaller courses and private salaries
+Same method: several public sources per item, ranges kept wide enough to cover government and private colleges.
+Most fee sources are aggregators (Careers360, Collegedunia, CollegeDekho, Shiksha); salary sources are aggregators and
+job boards. Hostel and living costs are **not** included in course fees.
+
+### Course fees (total, ₹ lakh)
+| Item | Before | Checked | After | Notes |
+|---|---|---|---|---|
+| B.Pharm | 2–8 | Govt ≈ 0.1–5, private ≈ 3–12 (a few deemed universities higher) | **0.5–12** | [Careers360](https://www.careers360.com/question-b-pharma-college-fee-government-nd-private-both), [CollegeDekho](https://www.collegedekho.com/articles/b-pharma-fees-in-government-college/) |
+| BPT (physiotherapy) | 3–10 | Govt ≈ 0.5–3, private ≈ 4–13 | **0.5–12** | [Propelld](https://propelld.com/site/blog/bpt-course-fees), [Physics Wallah](https://www.pw.live/exams/neet/bachelor-of-physiotherapy) |
+| BHM (hotel management) | 4–12 | Govt IHMs ≈ 3–5, private ≈ 3–6.5 | **3–8** | [CollegeDekho](https://www.collegedekho.com/articles/hotel-management-course-fees-2026-government-vs-private-colleges-gtat/), [Careers360](https://hospitality.careers360.com/articles/top-10-hotel-management-institutes-fee-structure) |
+| B.Sc Agriculture | 1–6 | Govt ≈ 0.5–3 (PAU ≈ 1.2–3), private ≈ 4–12 | **0.5–10** | [CollegeDekho](https://www.collegedekho.com/articles/bsc-agriculture-fee-structure-in-govt-vs-private-colleges/), [Physics Wallah](https://www.pw.live/agriculture/exams/bsc-agriculture-fees) |
+| B.Des (IIT via UCEED / NID) | 8–20 | IIT ≈ 8–9 tuition; NID ≈ 12–19 | **unchanged** | [Careers360 IIT](https://design.careers360.com/articles/iit-bdes-fees), [Careers360 NID](https://design.careers360.com/articles/nid-ahmedabad-bdes-fees) |
+| BFA / graphic design | 1–5 | Govt art colleges ≈ ₹10–30k total, private up to ≈ 6 | **0.1–6** | [Careers360](https://design.careers360.com/articles/bfa-fee-structure), [Govt College of Arts Chandigarh](https://www.careers360.com/colleges/government-college-for-arts-chandigarh/fees) |
+| B.Sc Interior Design | 2–8 | Most private colleges ≈ 1.8–6 | **1.5–8** | [Careers360](https://www.careers360.com/courses/bsc-interior-design) |
+| B.Sc Animation & Multimedia | 2–8 | ≈ 2.5–7 | **unchanged** | [Collegedunia](https://collegedunia.com/courses/animation/animation-courses-fees) |
+| BJMC (journalism) | 1–6 | Govt ≈ 0.1–0.6, private ≈ 2.4–4.8 | **0.2–6** | [CollegeDekho](https://www.collegedekho.com/articles/top-bjmc-colleges-in-india-with-low-fees) |
+
+### Private-sector starting salaries (LPA)
+| Item | Before | Checked | After | Notes |
+|---|---|---|---|---|
+| UX / graphic designer | 4–9 (5 yrs 10–25) | Freshers ≈ 3–6, median early-career ≈ 5.6 | **3–7**, 5 yrs **8–18** | [Payscale](https://payscale.com/research/IN/Job=User_Experience_Designer/Salary/a0be88c9/Early-Career), [GUVI](https://www.guvi.in/blog/ui-ux-designer-salary-in-india/) |
+| Fashion designer | 3–6 | ≈ ₹15–30k/month typical; NIFT top offers 5–7 | **2–5** | [Careers360](https://design.careers360.com/articles/fashion-designer-salary-in-india), [Indeed](https://in.indeed.com/salaries/Fashion-Designer-Salaries) |
+| Interior designer | 3–5 | ≈ 2.5–4.5 | **2.5–4.5** | [Internshala](https://internshala.com/blog/interior-designer-salary-in-india/), [Careers360](https://design.careers360.com/articles/interior-designer-salary-in-india) |
+| Animator / VFX artist | 2.5–5 | ≈ ₹20–35k/month | **2.5–4.5** | [Careers360](https://design.careers360.com/articles/animator-salary-in-india), [Internshala](https://internshala.com/blog/animator-salaries-in-india/) |
+| Digital marketer | 3–6 | Executive ≈ 2.5–3, higher with skills | **2.5–5** | [Kraftshala](https://www.kraftshala.com/blog/digital-marketing-salary-in-india/), [Simplilearn](https://www.simplilearn.com/what-are-digital-marketing-salary-in-india-article) |
+| Lawyer | 4–12 | Typical ≈ 3–4; tier-2 firms 6–12; top firms 20–22.5 | **3–15** (top firms above) | [Careers360](https://law.careers360.com/articles/llb-salary-in-india), [Bar & Bench](https://www.barandbench.com/apprentice-lawyer/khaitan-co-releases-rewards-proposition-for-campus-hires-from-batch-of-2025-26) |
+| Psychologist / counsellor | 3–6 | Freshers ≈ 2–5 (₹15–40k/month) | **2–5** | [UPES](https://www.upes.ac.in/blog/liberal-studies/clinical-psychology-salary-in-india), [Indeed](https://in.indeed.com/Mental-Health-Counsellor-jobs-in-India) |
+
+**Result:** 16 more items checked: 3 confirmed, 13 corrected. The main pattern: earlier fee ranges missed how cheap
+government colleges are (BFA, BJMC, B.Pharm), and earlier creative-career salaries were a little optimistic for freshers.
+
+## Still not checked
+Salaries after ~5 years for most private careers, and smaller items (pharmacist, physiotherapist, agri officer,
+lab technologist and chef salaries). They are reasonable ranges but haven't been checked one by one.
