@@ -13,7 +13,6 @@
 //   DAILY_LIMIT         optional, total AI requests per day per server instance (default 300)
 import { CAREERS, CAREER_BY_ID, STREAMS, STEPS, SOURCES } from "../js/data.js";
 import { buildGraph, bestPath } from "../js/graph.js";
-import { tokenize } from "../js/ml.js";
 
 const MODEL = process.env.PATHWISE_MODEL || "claude-opus-5-5";
 const DAILY_LIMIT = Number(process.env.DAILY_LIMIT || 300);
@@ -22,20 +21,9 @@ const MAX_TEXT = 600;
 
 const graph = buildGraph();
 
-// ---------- retrieval (the "R" in RAG) ----------
-const DOCS = CAREERS.map((c) => tokenize([c.name, c.name, c.day, ...c.routes.flat().map((s) => `${STEPS[s].name} ${STEPS[s].exam || ""}`)].join(" ")));
-const DF = new Map();
-DOCS.forEach((d) => new Set(d).forEach((w) => DF.set(w, (DF.get(w) || 0) + 1)));
-
-export function retrieve(question, k = 4) {
-  const q = new Set(tokenize(question));
-  const scores = DOCS.map((d, i) => {
-    let s = 0;
-    for (const w of q) if (d.includes(w)) s += Math.log(CAREERS.length / DF.get(w)) * (1 + Math.log(d.filter((x) => x === w).length));
-    return { id: CAREERS[i].id, s };
-  });
-  return scores.filter((x) => x.s > 0).sort((a, b) => b.s - a.s).slice(0, k).map((x) => x.id);
-}
+// ---------- retrieval (the "R" in RAG): shared with the free on-device chat ----------
+import { retrieve } from "../js/answer.js";
+export { retrieve };
 
 export function factSheet(id) {
   const c = CAREER_BY_ID[id];

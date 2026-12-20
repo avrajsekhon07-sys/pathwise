@@ -1,8 +1,11 @@
 import { CAREERS, CAREER_BY_ID, FAMILIES, STREAMS, SOURCES, DATA_STATUS, RIASEC, RIASEC_NAMES, STEPS } from "./data.js";
 import { buildGraph, bestPath, reachableCareers } from "./graph.js";
-import { QUIZ, recommend, scoreCareer, planB, interestVector, studentStreams, WEIGHTS, FACTOR_LABELS, fmt } from "./recommend.js";
-import { buildGalaxy } from "./galaxy.js";
+import { QUIZ, recommend, scoreCareer, planB, interestVector, studentVector, studentStreams, WEIGHTS, FACTOR_LABELS, fmt } from "./recommend.js";
+import { galaxyFrom } from "./galaxy.js";
+import { GALAXY_DATA } from "./galaxy-data.js";
 import { salaryCurve, paybackYears } from "./salary.js";
+import { t, LANGS, getLang, setLang } from "./i18n.js";
+import { tune, ratingsStore } from "./feedback.js";
 
 const CLUSTER_COLORS = ["#ffb020", "#7c6cff", "#2bd4c0", "#ff5d73", "#5fb8ff", "#9ee35b", "#ff8ad8", "#f0883e", "#c9c9ff"];
 
@@ -43,9 +46,18 @@ function route() {
   if (parts[0] === "browse") return renderBrowse();
   if (parts[0] === "galaxy") return renderGalaxy();
   if (parts[0] === "describe") return renderDescribe();
+  if (parts[0] === "report") return renderReport();
   renderHome();
 }
 window.addEventListener("hashchange", route);
+
+// ---------- language ----------
+function applyLang() {
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
+  document.getElementById("langs").innerHTML = Object.entries(LANGS).map(([k, label]) => `<button data-l="${k}" class="${getLang() === k ? "on" : ""}" aria-pressed="${getLang() === k}">${label}</button>`).join("");
+  document.querySelectorAll("#langs button").forEach((b) => b.onclick = () => { setLang(b.dataset.l); applyLang(); route(); });
+}
+applyLang();
 
 function toast(msg) {
   const t = document.createElement("div");
@@ -76,37 +88,37 @@ function renderHome() {
   app.innerHTML = `
     <section class="hero">
       <div>
-        <h1>See every path <em>before</em> you take it.</h1>
-        <p>46 careers after Class 10 and 12, with the real years, cost, entrance exams, salary, and a Plan B for each.</p>
+        <h1>${t("hero_title")}</h1>
+        <p>${t("hero_sub", { n: CAREERS.length })}</p>
         <div class="actions">
-          <a class="btn" href="#/quiz">Find my path · 2 min</a>
-          <a class="btn btn-ghost ai-only" href="#/describe">✨ Describe yourself</a>
-          <a class="btn btn-ghost" href="#/galaxy">🌌 Galaxy</a>
+          <a class="btn" href="#/quiz">${t("cta_quiz")}</a>
+          <a class="btn btn-ghost" href="#/describe">${t("cta_describe")}</a>
+          <a class="btn btn-ghost" href="#/galaxy">🌌 ${t("nav_galaxy")}</a>
         </div>
       </div>
       ${heroMap()}
     </section>
     <div class="stats">
-      <div class="stat"><b>${CAREERS.length}</b><span>careers mapped</span></div>
-      <div class="stat"><b>${Object.keys(STEPS).length}</b><span>courses and steps</span></div>
-      <div class="stat"><b>${exams.size}</b><span>entrance exams</span></div>
-      <div class="stat"><b>₹0</b><span>free, no sign-up</span></div>
+      <div class="stat"><b>${CAREERS.length}</b><span>${t("stat_careers")}</span></div>
+      <div class="stat"><b>${Object.keys(STEPS).length}</b><span>${t("stat_steps")}</span></div>
+      <div class="stat"><b>${exams.size}</b><span>${t("stat_exams")}</span></div>
+      <div class="stat"><b>₹0</b><span>${t("stat_free")}</span></div>
     </div>
-    <h2 class="section-title">How it works</h2>
+    <h2 class="section-title">${t("how")}</h2>
     <div class="steps-how">
-      <div><b>1 · Tell us about you</b><p>Your stream, what you enjoy, your budget and how you feel about tough exams.</p></div>
-      <div><b>2 · See your best matches</b><p>Every match shows exactly why: interest, budget, years, exams, job type.</p></div>
-      <div><b>3 · Explore the whole road</b><p>The cheapest and fastest route, what it costs, what it pays, and your Plan B.</p></div>
+      <div><b>${t("how1_t")}</b><p>${t("how1")}</p></div>
+      <div><b>${t("how2_t")}</b><p>${t("how2")}</p></div>
+      <div><b>${t("how3_t")}</b><p>${t("how3")}</p></div>
     </div>`;
 }
 
 // ---------- quiz ----------
 const Q_EXTRA = [
-  { key: "budget", kicker: "Money", q: "What's the total budget for your studies?", opts: [["low", "Under ₹2 lakh", "💰"], ["mid", "₹2–5 lakh", "💰💰"], ["high", "₹5–15 lakh", "💰💰💰"], ["any", "₹15 lakh+ or loan is fine", "🏦"]] },
-  { key: "years", kicker: "Time", q: "How many years are you willing to study after Class 12?", opts: [["short", "3–4 years", "⏱️"], ["medium", "5–6 years", "📅"], ["long", "7+ years is fine", "🎓"]] },
-  { key: "govt", kicker: "Job type", q: "How important is a government job?", opts: [["yes", "Very important", "🏛️"], ["any", "Doesn't matter", "🤷"], ["private", "I prefer private", "🏢"]] },
-  { key: "location", kicker: "Location", q: "Where do you want to work?", opts: [["punjab", "Stay in my state", "🏡"], ["india", "Anywhere in India", "🇮🇳"], ["abroad", "Open to abroad", "🌍"]] },
-  { key: "exams", kicker: "Exams", q: "How do you feel about tough entrance exams (JEE, NEET, UPSC…)?", opts: [["yes", "Bring it on", "💪"], ["some", "Some is okay", "🙂"], ["avoid", "Prefer to avoid", "😅"]] },
+  { key: "budget", prefix: "b", opts: [["low", "💰"], ["mid", "💰💰"], ["high", "💰💰💰"], ["any", "🏦"]] },
+  { key: "years", prefix: "y", opts: [["short", "⏱️"], ["medium", "📅"], ["long", "🎓"]] },
+  { key: "govt", prefix: "g", opts: [["yes", "🏛️"], ["any", "🤷"], ["private", "🏢"]] },
+  { key: "location", prefix: "l", opts: [["punjab", "🏡"], ["india", "🇮🇳"], ["abroad", "🌍"]] },
+  { key: "exams", prefix: "e", opts: [["yes", "💪"], ["some", "🙂"], ["avoid", "😅"]] },
 ];
 
 let draft = null;
@@ -127,31 +139,31 @@ function renderQuiz(step = 0) {
     `<button class="choice ${selected ? "selected" : ""}" data-v="${esc(val)}"><span class="ico">${icon}</span><span>${esc(label)}${sub ? `<br><small>${esc(sub)}</small>` : ""}</span></button>`;
   let body = "";
   if (cur.type === "stage") {
-    body = `<span class="kicker">Step 1</span><h2>Where are you right now?</h2><div class="choices">
-      ${choice("10", "In Class 10", "📘", draft.stage === "10", "Choosing a stream")}
-      ${choice("11", "In Class 11 or 12", "📗", draft.stage === "11")}
-      ${choice("12", "Finished Class 12", "🎓", draft.stage === "12")}</div>`;
+    body = `<span class="kicker">${t("step1")}</span><h2>${t("q_stage")}</h2><div class="choices">
+      ${choice("10", t("stage10"), "📘", draft.stage === "10", t("stage10_sub"))}
+      ${choice("11", t("stage11"), "📗", draft.stage === "11")}
+      ${choice("12", t("stage12"), "🎓", draft.stage === "12")}</div>`;
   } else if (cur.type === "stream") {
-    body = `<span class="kicker">Your stream</span><h2>Which stream are you in?</h2><div class="choices">
+    body = `<span class="kicker">${t("your_stream")}</span><h2>${t("q_stream")}</h2><div class="choices">
       ${Object.entries(STREAMS).map(([k, v]) => choice(k, v, { PCM: "📐", PCB: "🧫", PCMB: "🔭", COM: "📒", ARTS: "📚" }[k], draft.stream === k)).join("")}</div>`;
   } else if (cur.type === "interest") {
     const it = QUIZ.interests[cur.i];
-    body = `<span class="kicker">Interests · ${cur.i + 1} of ${QUIZ.interests.length}</span>
-      <span class="big-icon">${it.icon}</span><h2>Would you enjoy ${esc(it.q.charAt(0).toLowerCase() + it.q.slice(1))}?</h2>
+    body = `<span class="kicker">${t("interests_k", { i: cur.i + 1, n: QUIZ.interests.length })}</span>
+      <span class="big-icon">${it.icon}</span><h2>${esc(t("q_enjoy", { x: t(`i${cur.i}`) }))}</h2>
       <div class="choices row">
-        ${choice("1", "Yes", "😍", draft.interests[cur.i] === 1)}
-        ${choice("0.5", "Maybe", "🤔", draft.interests[cur.i] === 0.5)}
-        ${choice("0", "No", "🙅", draft.interests[cur.i] === 0)}</div>`;
+        ${choice("1", t("yes"), "😍", draft.interests[cur.i] === 1)}
+        ${choice("0.5", t("maybe"), "🤔", draft.interests[cur.i] === 0.5)}
+        ${choice("0", t("no"), "🙅", draft.interests[cur.i] === 0)}</div>`;
   } else {
     const q = cur.q;
-    body = `<span class="kicker">${q.kicker}</span><h2>${esc(q.q)}</h2><div class="choices">
-      ${q.opts.map(([v, l, i]) => choice(v, l, i, draft[q.key] === v)).join("")}</div>`;
+    body = `<span class="kicker">${t(`k_${q.key}`)}</span><h2>${esc(t(`q_${q.key}`))}</h2><div class="choices">
+      ${q.opts.map(([v, i]) => choice(v, t(`${q.prefix}_${v}`), i, draft[q.key] === v)).join("")}</div>`;
   }
   app.innerHTML = `<section class="quiz">
     <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><div style="width:${pct}%"></div></div>
     ${body}
     <div class="quiz-nav">
-      <button class="linkbtn" id="back">${step === 0 ? "" : "← Back"}</button>
+      <button class="linkbtn" id="back">${step === 0 ? "" : t("back")}</button>
       <span class="linkbtn" aria-hidden="true">${step + 1} / ${steps.length}</span>
     </div></section>`;
   app.querySelector("#back").onclick = () => step > 0 && renderQuiz(step - 1);
@@ -165,7 +177,7 @@ function renderQuiz(step = 0) {
     const next = step + 1;
     setTimeout(() => {
       if (next < quizSteps().length) renderQuiz(next);
-      else { profile = draft; draft = null; aiSummary = null; store.set(profile); location.hash = "#/results"; }
+      else { profile = draft; draft = null; aiSummary = null; store.set(profile); ratingsStore.set([]); location.hash = "#/results"; }
     }, 160);
   });
 }
@@ -181,25 +193,67 @@ function careerCard(c, extra = "") {
     <div class="head"><span class="emoji">${c.icon}</span><div><h3>${esc(c.name)}</h3><span class="fam">${FAMILIES[c.family].name}</span></div>${extra}</div>`;
 }
 
+// What-if controls: change one answer and watch the ranking reshuffle live (arrows show what moved).
+const WHAT_IF = [
+  ["budget", "wi_budget", [["low", "< ₹2L"], ["mid", "₹2–5L"], ["high", "₹5–15L"], ["any", "Any"]]],
+  ["years", "wi_years", [["short", "3–4 yrs"], ["medium", "5–6 yrs"], ["long", "7+ yrs"]]],
+  ["exams", "wi_exams", [["yes", "💪"], ["some", "🙂"], ["avoid", "😅"]]],
+  ["govt", "wi_govt", [["yes", "🏛️"], ["any", "🤷"], ["private", "🏢"]]],
+];
+let lastRanks = null;
+
 function renderResults() {
-  const recs = recommend(graph, profile, 9);
-  const vec = interestVector(profile.interests);
+  const ratings = ratingsStore.get();
+  const tuned = tune(graph, profile, ratings); // learns from 👍 / 👎 (feedback.js)
+  const recs = recommend(graph, tuned, 9);
+  const vec = studentVector(tuned);
+  const rated = Object.fromEntries(ratings.map((r) => [r.id, r.like]));
   const who = profile.stage === "10" ? "Class 10 · any stream" : STREAMS[profile.stream] || "";
+  const move = (id, i) => {
+    if (!lastRanks) return "";
+    const was = lastRanks.indexOf(id);
+    if (was === -1) return `<span class="move up" title="New in your top 9">new</span>`;
+    return was > i ? `<span class="move up" title="Up ${was - i}">▲${was - i}</span>` : was < i ? `<span class="move down" title="Down ${i - was}">▼${i - was}</span>` : "";
+  };
   app.innerHTML = `
     <div class="results-head">
-      <div><h1>Your best-matching paths</h1><p>${esc(who)} · ranked by interest, budget, time, exams, job type and location</p>${aiSummary ? `<p class="ai-summary">✨ ${esc(aiSummary)}</p>` : ""}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost btn-small" href="#/galaxy">🌌 See me in the Galaxy</a><button class="btn btn-ghost btn-small" id="retake">Retake quiz</button><button class="btn btn-small" id="share">Share my results</button></div>
+      <div><h1>${t("res_title")}</h1><p>${esc(who)} · ${t("res_ranked")}</p>${aiSummary ? `<p class="ai-summary">✨ ${esc(aiSummary)}</p>` : ""}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn btn-ghost btn-small" href="#/galaxy">${t("res_galaxy")}</a><a class="btn btn-ghost btn-small" href="#/report">${t("res_report")}</a><button class="btn btn-ghost btn-small" id="card">${t("res_image")}</button><button class="btn btn-ghost btn-small" id="retake">${t("res_retake")}</button><button class="btn btn-small" id="share">${t("res_share")}</button></div>
     </div>
-    <div class="profile-card"><b>Your interest profile</b>
+    <div class="panel whatif"><b>${t("whatif")}</b> <span class="sub">${t("whatif_sub")}</span>
+      <div class="whatif-row">${WHAT_IF.map(([key, label, opts]) => `<div><span class="sub">${t(label)}</span><div class="toggle" data-k="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${(profile[key] || (key === "govt" ? "any" : "")) === v ? "on" : ""}">${["exams", "govt"].includes(key) ? `${l} ${esc(t(`${key === "exams" ? "e" : "g"}_${v}`))}` : l}</button>`).join("")}</div></div>`).join("")}</div>
+      <p class="sub rate-note">${ratings.length ? `🧠 ${t("rate_tuned", { n: ratings.length })} <button class="linkbtn" id="unrate">${t("rate_reset")}</button>` : t("rate_hint")}</p>
+    </div>
+    <div class="profile-card"><b>${t("profile_t")}</b>
       <div class="riasec-bars">${RIASEC.map((t, i) => `<div><div class="bar"><div style="height:${Math.max(6, vec[i] * 100)}%"></div></div><span>${RIASEC_NAMES[t]}</span></div>`).join("")}</div>
     </div>
-    <div class="grid">${recs.map((r) => `${careerCard(r.career, `<div class="match">${Math.round(r.score * 100)}%<small>match</small></div>`)}
+    <div class="grid">${recs.map((r, i) => `${careerCard(r.career, `<div class="match">${Math.round(r.score * 100)}%<small>${t("match")} ${move(r.career.id, i)}</small></div>`)}
       <div class="chips"><span class="chip">⏱ ${yrs(r.path.years)}</span><span class="chip">💰 ${lakh(r.path.cost)}</span><span class="chip">📈 ${lpa(r.career.start)}</span>${r.path.exams.map((e) => `<span class="chip exam">${esc(e)}</span>`).join("")}</div>
       ${breakdownBar(r)}
-      <ul class="reasons">${r.reasons.slice(0, 2).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></a>`).join("")}
+      <ul class="reasons">${r.reasons.slice(0, 2).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="rate"><button data-id="${r.career.id}" data-like="1" class="${rated[r.career.id] === true ? "on" : ""}" aria-label="More like this">👍</button><button data-id="${r.career.id}" data-like="0" class="${rated[r.career.id] === false ? "on" : ""}" aria-label="Less like this">👎</button></div></a>`).join("")}
     </div>
     ${legend()}`;
-  app.querySelector("#retake").onclick = () => { draft = null; location.hash = "#/quiz"; };
+  lastRanks = null;
+  const rerender = () => { lastRanks = recs.map((r) => r.career.id); const y = scrollY; renderResults(); scrollTo(0, y); };
+  app.querySelectorAll(".rate button").forEach((b) => b.onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const like = b.dataset.like === "1";
+    const rest = ratingsStore.get().filter((r) => r.id !== b.dataset.id);
+    ratingsStore.set(rated[b.dataset.id] === like ? rest : [...rest, { id: b.dataset.id, like }]);
+    rerender();
+  });
+  app.querySelector("#unrate")?.addEventListener("click", () => { ratingsStore.set([]); rerender(); });
+  app.querySelectorAll(".whatif .toggle button").forEach((b) => b.onclick = () => {
+    lastRanks = recs.map((r) => r.career.id);
+    profile = { ...profile, [b.parentElement.dataset.k]: b.dataset.v };
+    store.set(profile);
+    const y = scrollY;
+    renderResults();
+    scrollTo(0, y);
+  });
+  app.querySelector("#retake").onclick = () => { draft = null; ratingsStore.set([]); location.hash = "#/quiz"; };
+  app.querySelector("#card").onclick = () => shareCard(recs.slice(0, 3));
   app.querySelector("#share").onclick = async () => {
     const url = `${location.origin}${location.pathname}#/results?p=${encode(profile)}`;
     try {
@@ -207,6 +261,79 @@ function renderResults() {
       else { await navigator.clipboard.writeText(url); toast("Link copied: send it to your parents!"); }
     } catch { /* user cancelled share */ }
   };
+}
+
+// ---------- share as image (for WhatsApp / Instagram stories) ----------
+async function shareCard(top) {
+  const W = 1080, H = 1350, c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  await document.fonts?.ready;
+  const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, "#1b1747"); bg.addColorStop(1, "#3a2ea8");
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const font = (w, px, fam = "Sora") => `${w} ${px}px ${fam}, Inter, system-ui, sans-serif`;
+  g.fillStyle = "#fff"; g.font = font(700, 44); g.fillText("🧭 Pathwise", 80, 120);
+  g.font = font(800, 76); g.fillText("My top 3 career paths", 80, 250);
+  g.fillStyle = "#c9c4ff"; g.font = font(400, 34, "Inter");
+  g.fillText(aiSummary ? "From what I wrote about myself" : "From my interests, budget and goals", 80, 310);
+  top.forEach((r, i) => {
+    const y = 380 + i * 270;
+    g.fillStyle = "rgba(255,255,255,0.09)"; g.beginPath(); g.roundRect(70, y, W - 140, 240, 32); g.fill();
+    g.fillStyle = CLUSTER_COLORS[i]; g.beginPath(); g.roundRect(70, y, 14, 240, 7); g.fill();
+    g.font = font(400, 76, "system-ui"); g.fillStyle = "#fff"; g.fillText(r.career.icon, 110, y + 110);
+    g.font = font(700, 46); g.fillText(r.career.name.length > 26 ? r.career.name.slice(0, 25) + "…" : r.career.name, 210, y + 92);
+    g.fillStyle = "#ffb020"; g.font = font(800, 54); g.textAlign = "right"; g.fillText(`${Math.round(r.score * 100)}%`, W - 110, y + 92); g.textAlign = "left";
+    g.fillStyle = "#d9d6ff"; g.font = font(400, 32, "Inter");
+    g.fillText(`⏱ ${yrs(r.path.years)}   💰 ${lakh(r.path.cost)}`, 210, y + 150);
+    g.fillText(`📈 Starts ${lpa(r.career.start)}${r.path.exams.length ? `   📝 ${r.path.exams.join(", ")}` : ""}`.slice(0, 60), 210, y + 200);
+  });
+  g.fillStyle = "#fff"; g.font = font(600, 34, "Inter"); g.fillText("Find yours free → " + location.host, 80, H - 70);
+  const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+  const file = new File([blob], "my-pathwise-paths.png", { type: "image/png" });
+  try {
+    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], title: "My Pathwise paths" });
+  } catch { return; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast("Image saved: share it on WhatsApp!");
+}
+
+// ---------- one-page report for parents (print or save as PDF) ----------
+function renderReport() {
+  if (!profile) { location.hash = "#/quiz"; return; }
+  const recs = recommend(graph, profile, 5);
+  const vec = interestVector(profile.interests);
+  const tops = RIASEC.map((t, i) => [RIASEC_NAMES[t], vec[i]]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([n]) => n.toLowerCase());
+  const pref = [
+    profile.stage === "10" ? "In Class 10, choosing a stream" : `Stream: ${STREAMS[profile.stream] || "not given"}`,
+    profile.budget && `Budget: ${{ low: "under ₹2 lakh", mid: "₹2–5 lakh", high: "₹5–15 lakh", any: "flexible / loan is fine" }[profile.budget]}`,
+    profile.years && `Years of study: ${{ short: "3–4", medium: "5–6", long: "7 or more" }[profile.years]}`,
+    profile.exams && `Entrance exams: ${{ yes: "ready for tough ones", some: "some are okay", avoid: "would rather avoid" }[profile.exams]}`,
+    profile.govt && `Job type: ${{ yes: "government matters a lot", any: "no preference", private: "prefers private" }[profile.govt]}`,
+  ].filter(Boolean);
+  const today = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  app.innerHTML = `<article class="report">
+    <div class="report-actions"><a class="back" href="#/results">← Back to results</a><button class="btn btn-small" id="print">🖨️ Print / Save as PDF</button></div>
+    <header><h1>🧭 Pathwise career report</h1><p class="sub">Prepared ${today} · pathwise-puce.vercel.app</p></header>
+    <section><h2>About the student</h2><p>Strongest interests: <b>${tops.join(" and ")}</b>.</p><ul>${pref.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>${aiSummary ? `<p class="sub">${esc(aiSummary)}</p>` : ""}</section>
+    <section><h2>Top ${recs.length} matching careers</h2>
+      <div class="table-wrap"><table class="ctable"><thead><tr><th>Career</th><th>Match</th><th>Cheapest route</th><th>Years</th><th>Total cost</th><th>Starting pay</th><th>Exams</th></tr></thead>
+      <tbody>${recs.map((r) => `<tr><td><b>${r.career.icon} ${esc(r.career.name)}</b></td><td>${Math.round(r.score * 100)}%</td><td>${r.path.steps.map((s) => esc(s.name)).join(" → ")}</td><td>${fmt(r.path.years)}</td><td>${lakh(r.path.cost)}</td><td>${lpa(r.career.start)}</td><td>${r.path.exams.length ? r.path.exams.map(esc).join(", ") : "None"}</td></tr>`).join("")}</tbody></table></div>
+    </section>
+    <section><h2>Plan B for the top choices</h2>${recs.slice(0, 3).map((r) => {
+      const ex = r.path.exams[0];
+      if (!ex) return `<p><b>${esc(r.career.name)}</b>: no make-or-break entrance exam on this route.</p>`;
+      const alts = planB(graph, profile, r.career.id, ex, 3);
+      return `<p><b>${esc(r.career.name)}</b>, if ${esc(ex)} doesn't work out: ${alts.map((a) => `${esc(a.career.name)} (${yrs(a.path.years)}, ${lakh(a.path.cost)})`).join("; ") || "talk to a counsellor"}.</p>`;
+    }).join("")}</section>
+    <section><h2>Good questions to discuss together</h2><ul>
+      <li>Which of these would you enjoy on an ordinary weekday, not just on a good day?</li>
+      <li>Can we manage the cost, and are there government colleges, scholarships or education loans for it?</li>
+      <li>If the entrance exam doesn't go well, which Plan B are we comfortable with?</li>
+      <li>Who could we talk to who already does this job?</li></ul></section>
+    <p class="sub">Fees and salaries are ranges from public sources (checked December 2026). Always confirm fees, eligibility and dates on the official website before applying. Pathwise is a guide, not a replacement for a counsellor.</p>
+  </article>`;
+  app.querySelector("#print").onclick = () => print();
 }
 
 // ---------- career detail ----------
@@ -292,62 +419,47 @@ function renderCareer(id) {
   app.querySelectorAll("#planb button").forEach((b) => b.onclick = () => { planBExam = b.dataset.e; renderCareer(id); });
 }
 
-// ---------- AI: shared call ----------
-const AI_PAUSED = "AI answers are paused right now. The 2-minute quiz gives you the same results.";
-const AI_ERRORS = {
-  daily_limit: "Today's free AI limit has been reached. Please try again tomorrow, or use the quiz.",
-  busy: "The AI is busy right now. Please try again in a minute.",
-  too_long: "That's a bit long. Please keep it under 600 characters.",
-};
-async function askAI(payload) {
+// ---------- AI ----------
+// Two engines, same buttons:
+//   • "cloud": Claude via /api/ask, used only when the server says it's available (needs a paid key + credit).
+//   • "local": free and on-device — keyword rules + a small embedding model in the browser (understand.js,
+//     answer.js, local-ai.js). Used whenever the cloud isn't available, and as a fallback if a cloud call fails.
+let cloud = false;
+async function checkAI() {
+  try {
+    const r = await fetch("/api/ask");
+    if (r.ok) cloud = (await r.json()).available === true;
+  } catch {}
+}
+async function askCloud(payload) {
+  if (!cloud) return null;
   try {
     const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await r.json().catch(() => ({}));
-    if (data.refused) return { error: "Sorry, I can't help with that one. Try asking about a career, course or exam." };
-    if (AI_ERRORS[data.error]) return { error: AI_ERRORS[data.error] };
-    if (!r.ok) { pauseAI(); return { error: AI_PAUSED, paused: true }; } // anything else server-side: calm message, hide AI
-    return data;
-  } catch {
-    return { error: "Couldn't reach the server. Check your internet and try again." };
-  }
+    if (r.ok && !data.refused) return data;
+    if (r.status >= 500) cloud = false; // out of credit / not configured: stay local for this visit
+  } catch {}
+  return null; // any problem → the free local engine answers instead
 }
 let aiSummary = null;
 
-// The AI is an extra: when it's off or out of credit, its buttons are hidden and the rest of the app carries on.
-let aiOff = (() => { try { return Boolean(sessionStorage.getItem("pathwise-ai-off")); } catch { return false; } })();
-if (aiOff) document.body.classList.add("no-ai");
-function pauseAI() {
-  aiOff = true;
-  document.body.classList.add("no-ai");
-  try { sessionStorage.setItem("pathwise-ai-off", "1"); } catch {}
-  if (!chat.open) renderChat(); // an open chat stays open so the visitor can read the message
-}
-async function checkAI() {
-  if (aiOff) return;
-  try {
-    const r = await fetch("/api/ask");
-    if (!r.ok) return; // e.g. a local static server with no API: leave things as they are
-    const data = await r.json();
-    if (data.available === false) { pauseAI(); if (location.hash.startsWith("#/describe")) renderDescribe(); }
-  } catch {}
+// Load the on-device model, but never make the student wait more than `ms` for it.
+async function modelWithin(ms, onProgress) {
+  const { loadModel } = await import("./local-ai.js");
+  const load = loadModel(onProgress).then(() => true).catch(() => false);
+  return Promise.race([load, new Promise((r) => setTimeout(() => r(false), ms))]);
 }
 
 // ---------- AI: describe yourself ----------
 function renderDescribe() {
-  if (aiOff) {
-    app.innerHTML = `<section class="quiz"><span class="kicker">✨ AI · any language</span><h2>AI answers are paused right now</h2>
-      <p class="sub">The 2-minute quiz gives you the same results, with the full why behind every match.</p>
-      <div class="actions"><a class="btn" href="#/quiz">Take the 2-minute quiz</a> <a class="btn btn-ghost" href="#/galaxy">🌌 Explore the Galaxy</a></div></section>`;
-    return;
-  }
   app.innerHTML = `<section class="quiz">
-    <span class="kicker">✨ AI · any language</span>
-    <h2>Tell us about yourself, in your own words</h2>
-    <p class="sub">What do you enjoy? Which stream are you in? What's your family's budget? Hindi, Punjabi or English all work.</p>
+    <span class="kicker">${t("d_kicker")}</span>
+    <h2>${t("d_title")}</h2>
+    <p class="sub">${t("d_sub")}</p>
     <textarea id="about" maxlength="600" rows="6" placeholder="e.g. Main PCB mein hoon, biology aur logon ki help karna pasand hai, par NEET se dar lagta hai. Budget around 5 lakh."></textarea>
-    <div class="quiz-nav"><span class="sub" id="count">0 / 600</span><button class="btn" id="go">Find my paths</button></div>
+    <div class="quiz-nav"><span class="sub" id="count">0 / 600</span><button class="btn" id="go">${t("d_go")}</button></div>
     <p class="sub" id="msg" role="status"></p>
-    <p class="sub">The AI only turns your words into a profile. Pathwise's own recommender then ranks the careers, so every match still shows why. Don't include your name or phone number.</p>
+    <p class="sub">${cloud ? "Claude turns your words into a profile." : "A small language model runs <b>on your own device</b> (downloaded once, about 23 MB): what you write never leaves your phone."} Pathwise's own recommender then ranks the careers, so every match still shows why.</p>
   </section>`;
   const box = app.querySelector("#about");
   box.oninput = () => (app.querySelector("#count").textContent = `${box.value.length} / 600`);
@@ -356,18 +468,28 @@ function renderDescribe() {
     const msg = app.querySelector("#msg");
     if (text.length < 15) { msg.textContent = "Write a little more about yourself (at least a sentence)."; return; }
     const btn = app.querySelector("#go");
-    btn.disabled = true; btn.textContent = "Thinking…";
-    const res = await askAI({ mode: "profile", text });
-    btn.disabled = false; btn.textContent = "Find my paths";
-    if (res.paused) return renderDescribe();
-    if (res.error) { msg.textContent = res.error; return; }
-    profile = res.profile; store.set(profile); aiSummary = res.summary;
+    btn.disabled = true; btn.textContent = "…";
+    const res = await askCloud({ mode: "profile", text });
+    if (res?.profile) { profile = res.profile; aiSummary = res.summary; }
+    else {
+      const { understand, positiveClauses } = await import("./understand.js");
+      let semantic = null;
+      const ok = await modelWithin(25000, (p) => (msg.textContent = `Getting the free on-device model ready (one time only)… ${Math.round(p * 100)}%`));
+      if (ok) {
+        msg.textContent = "Reading what you wrote…";
+        try { semantic = await (await import("./local-ai.js")).interestSimilarity(positiveClauses(text)); } catch {}
+      }
+      const u = understand(text, semantic);
+      profile = u.profile; aiSummary = u.summary + (semantic ? "" : " (quick mode: keywords only)");
+    }
+    store.set(profile);
+    ratingsStore.set([]);
     location.hash = "#/results";
   };
 }
 
 // ---------- AI: Ask Pathwise chat ----------
-const chat = { open: false, history: [] };
+const chat = { open: false, history: [], last: [] };
 function linkCareers(text) {
   let html = esc(text).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
   for (const c of [...CAREERS].sort((a, b) => b.name.length - a.name.length)) {
@@ -384,18 +506,26 @@ function contextCareers() {
   if (parts[0] === "results" && profile) return recommend(graph, profile, 3).map((r) => r.career.id);
   return [];
 }
+async function localAnswer(text) {
+  const { answer } = await import("./answer.js");
+  let semanticIds = [];
+  try { const ai = await import("./local-ai.js"); if (ai.modelReady()) semanticIds = await ai.similarCareers(text); } catch {}
+  // Follow-ups ("and the salary?") stay on the career we were just talking about.
+  const res = answer(graph, text, { contextIds: [...chat.last, ...contextCareers()], profile, semanticIds });
+  if (res.careers.length) chat.last = res.careers.slice(0, 1);
+  return res.text;
+}
 function renderChat() {
   let el = document.getElementById("chat");
   if (!el) { el = document.createElement("div"); el.id = "chat"; document.body.append(el); }
   if (!chat.open) {
-    if (aiOff) { el.innerHTML = ""; return; }
     el.innerHTML = `<button class="chat-fab" aria-label="Ask Pathwise a question">💬 Ask Pathwise</button>`;
     el.querySelector("button").onclick = () => { chat.open = true; renderChat(); };
     return;
   }
   el.innerHTML = `<section class="chat-panel" role="dialog" aria-label="Ask Pathwise">
     <header><b>💬 Ask Pathwise</b><button class="linkbtn" aria-label="Close chat">✕</button></header>
-    <div class="chat-log" id="log">${chat.history.length ? chat.history.map((m) => `<div class="msg ${m.role}">${m.role === "assistant" ? linkCareers(m.text) : esc(m.text)}</div>`).join("") : `<div class="msg assistant">Ask me anything about the ${CAREERS.length} careers: fees, exams, years, salary or Plan B. I answer only from Pathwise's checked data, in your language.</div>`}</div>
+    <div class="chat-log" id="log">${chat.history.length ? chat.history.map((m) => `<div class="msg ${m.role}">${m.role === "assistant" ? linkCareers(m.text) : esc(m.text)}</div>`).join("") : `<div class="msg assistant">Ask about any of the ${CAREERS.length} careers: fees, exams, years, salary or Plan B. Answers come only from Pathwise's checked data${cloud ? "" : ", worked out right here on your device (free, no data sent)"}.</div>`}</div>
     <form id="chatform"><input id="q" maxlength="600" autocomplete="off" placeholder="e.g. NEET ke bina doctor jaisa kya kar sakte hain?" aria-label="Your question"/><button class="btn btn-small">Send</button></form>
   </section>`;
   const log = el.querySelector("#log"); log.scrollTop = log.scrollHeight;
@@ -409,9 +539,8 @@ function renderChat() {
     chat.history.push({ role: "user", text });
     chat.history.push({ role: "assistant", text: "…" });
     renderChat();
-    const res = await askAI({ mode: "chat", text, history, careerIds: contextCareers() });
-    chat.history[chat.history.length - 1] = { role: "assistant", text: res.error || res.answer };
-    if (res.error) chat.history.splice(-2, 1); // don't send failed questions back as history
+    const res = await askCloud({ mode: "chat", text, history, careerIds: contextCareers() });
+    chat.history[chat.history.length - 1] = { role: "assistant", text: res?.answer || (await localAnswer(text)) };
     renderChat();
   };
 }
@@ -438,8 +567,9 @@ function salaryChart(c) {
 }
 
 // ---------- career galaxy ----------
+let galaxy = null;
 function renderGalaxy() {
-  const gx = buildGalaxy(graph);
+  const gx = (galaxy ??= galaxyFrom(GALAXY_DATA)); // pre-computed by scripts/build-galaxy.js
   const W = 1000, H = 640, P = 70;
   // Scale each axis by its 5th–95th percentile (clamped) so a few outliers don't squash everyone else into the middle.
   const pct = (arr, q) => { const s = [...arr].sort((a, b) => a - b); return s[Math.round(q * (s.length - 1))]; };
@@ -563,3 +693,19 @@ function renderBrowse() {
 route();
 renderChat();
 checkAI();
+
+// ---------- offline + installable (service worker) ----------
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+  addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+const offlineNote = () => {
+  document.getElementById("offline")?.remove();
+  if (navigator.onLine) return;
+  const n = document.createElement("div");
+  n.id = "offline"; n.className = "offline-note"; n.setAttribute("role", "status");
+  n.textContent = "You're offline. Everything still works except AI answers.";
+  document.body.prepend(n);
+};
+addEventListener("online", offlineNote);
+addEventListener("offline", offlineNote);
+offlineNote();

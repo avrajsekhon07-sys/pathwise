@@ -61,8 +61,11 @@ export function studentStreams(profile) {
   return [profile.stream];
 }
 
+// A student's interest vector; feedback learning (feedback.js) can supply a tuned one as profile.vector.
+export const studentVector = (profile) => profile.vector || interestVector(profile.interests);
+
 export function factorScores(career, path, profile) {
-  const vec = interestVector(profile.interests);
+  const vec = studentVector(profile);
   const budget = BUDGET[profile.budget] ?? Infinity;
   const willing = YEARS[profile.years] ?? 99;
   const comp = career.competition;
@@ -86,14 +89,14 @@ export function scoreCareer(graph, career, profile) {
   const path = bestPath(graph, streams, career.id, "cost");
   if (!path) return { career, eligible: false, score: 0 };
   const f = factorScores(career, path, profile);
-  const breakdown = Object.entries(WEIGHTS).map(([k, w]) => ({ key: k, label: FACTOR_LABELS[k], fit: f[k], points: w * f[k], weight: w }));
+  const breakdown = Object.entries(profile.weights || WEIGHTS).map(([k, w]) => ({ key: k, label: FACTOR_LABELS[k], fit: f[k], points: w * f[k], weight: w }));
   const score = breakdown.reduce((s, b) => s + b.points, 0);
   return { career, eligible: true, path, score, breakdown, reasons: reasons(career, path, f, profile) };
 }
 
 function reasons(career, path, f, profile) {
   const out = [];
-  const vec = interestVector(profile.interests);
+  const vec = studentVector(profile);
   const top = RIASEC.map((t, i) => ({ t, s: vec[i] * career.riasec[i] })).sort((a, b) => b.s - a.s)[0];
   const names = { R: "hands-on work", I: "figuring things out", A: "creating things", S: "helping people", E: "leading and persuading", C: "order and accuracy" };
   if (f.interest >= 0.7) out.push(`Strong match with your love of ${names[top.t]}`);
