@@ -9,6 +9,7 @@
 // Env vars (set in Vercel → Settings → Environment Variables):
 //   ANTHROPIC_API_KEY   required
 //   PATHWISE_MODEL      optional, defaults to claude-opus-5-5
+// GET /api/ask → { keyFound, available }: the app hides its AI buttons when available is false.
 //   DAILY_LIMIT         optional, total AI requests per day per server instance (default 300)
 import { CAREERS, CAREER_BY_ID, STREAMS, STEPS, SOURCES } from "../js/data.js";
 import { buildGraph, bestPath } from "../js/graph.js";
@@ -112,6 +113,17 @@ export function allow(ip, now = new Date()) {
   return true;
 }
 
+// When Anthropic says the account can't be used (bad key, no credit), pause AI for a while so the site
+// can tuck the AI buttons away instead of letting every visitor hit the same error. Best effort, per instance.
+const PAUSE_MS = 10 * 60 * 1000;
+let pausedUntil = 0;
+export const aiPaused = (now = Date.now()) => now < pausedUntil;
+export function isAccountProblem(error, Anthropic) {
+  if (!Anthropic) return false;
+  if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return true;
+  return error instanceof Anthropic.APIError && error.status === 400 && /credit|billing|balance/i.test(String(error.message));
+}
+
 const clamp01 = (x) => Math.min(1, Math.max(0, Number(x) || 0));
 
 // ---------- the actual work, with the API client passed in so it can be tested without a network ----------
@@ -120,6 +132,7 @@ export async function handle(body, { client, Anthropic, ip = "unknown" }) {
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!["profile", "chat"].includes(mode) || !text) return [400, { error: "bad_request" }];
   if (text.length > MAX_TEXT) return [400, { error: "too_long", max: MAX_TEXT }];
+  if (aiPaused()) return [503, { error: "ai_paused" }];
   if (!allow(ip)) return [429, { error: "daily_limit" }];
 
   const base = {
@@ -166,7 +179,10 @@ export async function handle(body, { client, Anthropic, ip = "unknown" }) {
     return [200, { answer, careers: ids, model: res.model }];
   } catch (error) {
     if (Anthropic && error instanceof Anthropic.RateLimitError) return [429, { error: "busy" }];
-    if (Anthropic && error instanceof Anthropic.AuthenticationError) return [503, { error: "ai_key_invalid" }];
+    if (isAccountProblem(error, Anthropic)) {
+      pausedUntil = Date.now() + PAUSE_MS;
+      return [503, { error: "ai_paused", reason: error instanceof Anthropic.AuthenticationError ? "key" : "account" }];
+    }
     if (Anthropic && error instanceof Anthropic.APIError) return [502, { error: "ai_error", status: error.status, type: error.error?.error?.type }];
     if (error instanceof SyntaxError) return [502, { error: "bad_ai_output" }];
     throw error;
@@ -176,7 +192,7 @@ export async function handle(body, { client, Anthropic, ip = "unknown" }) {
 export default async function handler(req, res) {
   const key = (process.env.ANTHROPIC_API_KEY || "").trim(); // trim: a pasted key often carries a stray space or newline
   // GET /api/ask → a quick health check that says whether the key reached this deployment (never shows the key).
-  if (req.method === "GET") return res.status(200).json({ keyFound: Boolean(key), model: MODEL });
+  if (req.method === "GET") return res.status(200).json({ keyFound: Boolean(key), available: Boolean(key) && !aiPaused(), model: MODEL });
   if (req.method !== "POST") return res.status(405).json({ error: "method_not_allowed" });
   if (!key) return res.status(503).json({ error: "ai_not_configured" });
   const { default: Anthropic } = await import("@anthropic-ai/sdk");

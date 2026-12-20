@@ -283,3 +283,4 @@ textarea:focus, select:focus, input:focus { border-color: var(--primary); outlin
 .msg.assistant { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: 4px; }
 #chatform { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
 #chatform input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; }
+.no-ai .ai-only { display: none; }

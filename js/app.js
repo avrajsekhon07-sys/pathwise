@@ -80,7 +80,7 @@ function renderHome() {
         <p>46 careers after Class 10 and 12, with the real years, cost, entrance exams, salary, and a Plan B for each.</p>
         <div class="actions">
           <a class="btn" href="#/quiz">Find my path · 2 min</a>
-          <a class="btn btn-ghost" href="#/describe">✨ Describe yourself</a>
+          <a class="btn btn-ghost ai-only" href="#/describe">✨ Describe yourself</a>
           <a class="btn btn-ghost" href="#/galaxy">🌌 Galaxy</a>
         </div>
       </div>
@@ -293,9 +293,8 @@ function renderCareer(id) {
 }
 
 // ---------- AI: shared call ----------
+const AI_PAUSED = "AI answers are paused right now. The 2-minute quiz gives you the same results.";
 const AI_ERRORS = {
-  ai_not_configured: "The AI features aren't switched on for this site yet. The 2-minute quiz works the same way.",
-  ai_key_invalid: "The AI is switched on but its key isn't working right now. The 2-minute quiz works the same way.",
   daily_limit: "Today's free AI limit has been reached. Please try again tomorrow, or use the quiz.",
   busy: "The AI is busy right now. Please try again in a minute.",
   too_long: "That's a bit long. Please keep it under 600 characters.",
@@ -305,7 +304,8 @@ async function askAI(payload) {
     const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await r.json().catch(() => ({}));
     if (data.refused) return { error: "Sorry, I can't help with that one. Try asking about a career, course or exam." };
-    if (!r.ok) return { error: AI_ERRORS[data.error] || "Something went wrong. Please try again." };
+    if (AI_ERRORS[data.error]) return { error: AI_ERRORS[data.error] };
+    if (!r.ok) { pauseAI(); return { error: AI_PAUSED, paused: true }; } // anything else server-side: calm message, hide AI
     return data;
   } catch {
     return { error: "Couldn't reach the server. Check your internet and try again." };
@@ -313,8 +313,33 @@ async function askAI(payload) {
 }
 let aiSummary = null;
 
+// The AI is an extra: when it's off or out of credit, its buttons are hidden and the rest of the app carries on.
+let aiOff = (() => { try { return Boolean(sessionStorage.getItem("pathwise-ai-off")); } catch { return false; } })();
+if (aiOff) document.body.classList.add("no-ai");
+function pauseAI() {
+  aiOff = true;
+  document.body.classList.add("no-ai");
+  try { sessionStorage.setItem("pathwise-ai-off", "1"); } catch {}
+  if (!chat.open) renderChat(); // an open chat stays open so the visitor can read the message
+}
+async function checkAI() {
+  if (aiOff) return;
+  try {
+    const r = await fetch("/api/ask");
+    if (!r.ok) return; // e.g. a local static server with no API: leave things as they are
+    const data = await r.json();
+    if (data.available === false) { pauseAI(); if (location.hash.startsWith("#/describe")) renderDescribe(); }
+  } catch {}
+}
+
 // ---------- AI: describe yourself ----------
 function renderDescribe() {
+  if (aiOff) {
+    app.innerHTML = `<section class="quiz"><span class="kicker">✨ AI · any language</span><h2>AI answers are paused right now</h2>
+      <p class="sub">The 2-minute quiz gives you the same results, with the full why behind every match.</p>
+      <div class="actions"><a class="btn" href="#/quiz">Take the 2-minute quiz</a> <a class="btn btn-ghost" href="#/galaxy">🌌 Explore the Galaxy</a></div></section>`;
+    return;
+  }
   app.innerHTML = `<section class="quiz">
     <span class="kicker">✨ AI · any language</span>
     <h2>Tell us about yourself, in your own words</h2>
@@ -334,6 +359,7 @@ function renderDescribe() {
     btn.disabled = true; btn.textContent = "Thinking…";
     const res = await askAI({ mode: "profile", text });
     btn.disabled = false; btn.textContent = "Find my paths";
+    if (res.paused) return renderDescribe();
     if (res.error) { msg.textContent = res.error; return; }
     profile = res.profile; store.set(profile); aiSummary = res.summary;
     location.hash = "#/results";
@@ -362,6 +388,7 @@ function renderChat() {
   let el = document.getElementById("chat");
   if (!el) { el = document.createElement("div"); el.id = "chat"; document.body.append(el); }
   if (!chat.open) {
+    if (aiOff) { el.innerHTML = ""; return; }
     el.innerHTML = `<button class="chat-fab" aria-label="Ask Pathwise a question">💬 Ask Pathwise</button>`;
     el.querySelector("button").onclick = () => { chat.open = true; renderChat(); };
     return;
@@ -535,3 +562,4 @@ function renderBrowse() {
 
 route();
 renderChat();
+checkAI();

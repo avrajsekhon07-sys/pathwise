@@ -81,3 +81,15 @@ test("bad input, refusals and the per-person limit are handled", async () => {
   for (let i = 0; i < 30; i++) last = await handle({ mode: "chat", text: "hi" }, { client, Anthropic, ip: "t4" });
   assert.equal(last[0], 429);
 });
+
+// Keep this test last: it pauses the AI for the rest of this process.
+test("no credit on the account → calm 'ai_paused', and later requests skip the API", async () => {
+  const body = { type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low to access the Anthropic API." } };
+  let calls = 0;
+  const client = { beta: { messages: { create: async () => { calls++; throw new Anthropic.BadRequestError(400, body, undefined, new Headers()); } } } };
+  const first = await handle({ mode: "chat", text: "How long is MBBS?" }, { client, Anthropic, ip: "t9" });
+  assert.deepEqual(first, [503, { error: "ai_paused", reason: "account" }]);
+  const second = await handle({ mode: "chat", text: "And BDS?" }, { client, Anthropic, ip: "t9" });
+  assert.deepEqual(second, [503, { error: "ai_paused" }]);
+  assert.equal(calls, 1);
+});
