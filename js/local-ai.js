@@ -12,15 +12,21 @@ let careerVecs = null;
 
 export const modelReady = () => Boolean(extractor);
 
-export async function loadModel(onProgress = () => {}) {
-  if (extractor) return extractor;
-  const { pipeline, env } = await import(LIB);
-  env.allowLocalModels = false;
-  extractor = await pipeline("feature-extraction", MODEL, {
-    dtype: "q8",
-    progress_callback: (p) => { if (p.status === "progress" && p.file?.endsWith(".onnx")) onProgress(p.progress / 100); },
-  });
-  return extractor;
+// One download shared by every caller (the page starts it early; the button may ask again while it's running).
+let loading = null;
+const listeners = new Set();
+export function loadModel(onProgress) {
+  if (onProgress) listeners.add(onProgress);
+  loading ??= (async () => {
+    const { pipeline, env } = await import(LIB);
+    env.allowLocalModels = false;
+    extractor = await pipeline("feature-extraction", MODEL, {
+      dtype: "q8",
+      progress_callback: (p) => { if (p.status === "progress" && p.file?.endsWith(".onnx")) listeners.forEach((f) => f(p.progress / 100)); },
+    });
+    return extractor;
+  })().catch((e) => { loading = null; throw e; }); // allow a retry after a failed download
+  return loading;
 }
 
 export async function embed(texts) {

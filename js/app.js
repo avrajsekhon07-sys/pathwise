@@ -443,6 +443,9 @@ async function askCloud(payload) {
 }
 let aiSummary = null;
 
+// Don't download 23 MB on data-saver or very slow connections; quick (keyword) mode is used there.
+const lowData = () => { const c = navigator.connection; return Boolean(c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ""))); };
+
 // Load the on-device model, but never make the student wait more than `ms` for it.
 async function modelWithin(ms, onProgress) {
   const { loadModel } = await import("./local-ai.js");
@@ -459,10 +462,22 @@ function renderDescribe() {
     <textarea id="about" maxlength="600" rows="6" placeholder="e.g. Main PCB mein hoon, biology aur logon ki help karna pasand hai, par NEET se dar lagta hai. Budget around 5 lakh."></textarea>
     <div class="quiz-nav"><span class="sub" id="count">0 / 600</span><button class="btn" id="go">${t("d_go")}</button></div>
     <p class="sub" id="msg" role="status"></p>
+    <p class="sub" id="model-status" aria-live="polite"></p>
     <p class="sub">${cloud ? "Claude turns your words into a profile." : "A small language model runs <b>on your own device</b> (downloaded once, about 23 MB): what you write never leaves your phone."} Pathwise's own recommender then ranks the careers, so every match still shows why.</p>
   </section>`;
   const box = app.querySelector("#about");
   box.oninput = () => (app.querySelector("#count").textContent = `${box.value.length} / 600`);
+  // Start fetching the on-device model now, while the student is still typing (it's ~23 MB the first time).
+  if (!cloud && !lowData()) {
+    const status = app.querySelector("#model-status");
+    import("./local-ai.js").then((ai) => {
+      if (ai.modelReady()) return;
+      status.textContent = "⏳ Getting the free on-device AI ready while you type…";
+      return ai.loadModel((p) => { if (status.isConnected) status.textContent = `⏳ Getting the free on-device AI ready while you type… ${Math.round(p * 100)}%`; })
+        .then(() => { if (status.isConnected) status.textContent = "✅ On-device AI ready."; })
+        .catch(() => { if (status.isConnected) status.textContent = ""; });
+    }).catch(() => {});
+  }
   app.querySelector("#go").onclick = async () => {
     const text = box.value.trim();
     const msg = app.querySelector("#msg");
@@ -474,7 +489,7 @@ function renderDescribe() {
     else {
       const { understand, positiveClauses } = await import("./understand.js");
       let semantic = null;
-      const ok = await modelWithin(25000, (p) => (msg.textContent = `Getting the free on-device model ready (one time only)… ${Math.round(p * 100)}%`));
+      const ok = !lowData() && (await modelWithin(25000, (p) => (msg.textContent = `Getting the free on-device model ready (one time only)… ${Math.round(p * 100)}%`)));
       if (ok) {
         msg.textContent = "Reading what you wrote…";
         try { semantic = await (await import("./local-ai.js")).interestSimilarity(positiveClauses(text)); } catch {}
